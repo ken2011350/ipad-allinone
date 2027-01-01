@@ -13,6 +13,8 @@ struct ContentView: View {
                 NavigationLink("課表與考試") { ScheduleView().environmentObject(data) }
                 NavigationLink("讀書計時") { FocusTimerView() }
                 NavigationLink("車牌辨識") { PlateView() }
+                NavigationLink("星空衛星") { SkySatelliteView() }
+                NavigationLink("即時情報") { LiveIntelView() }
             }
             .navigationTitle("MuMuPad")
         } detail: {

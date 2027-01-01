@@ -81,17 +81,16 @@ struct SkySatelliteView: View {
     }
 
     private func drawSky(ctx: GraphicsContext, size: CGSize, date: Date) {
-        // 背景星點（固定偽隨機）
-        var seed: UInt64 = 42
-        func rand() -> Double {
-            seed = seed &* 6364136223846793005 &+ 1442695040888963407
-            return Double((seed >> 33) % 10000) / 10000.0
+        // 背景星點（固定偽隨機，sin 雜湊避免捕獲變數修改）
+        func hash(_ i: Int, _ salt: Double) -> Double {
+            let v = sin(Double(i) * 127.1 + salt * 311.7) * 43758.5453
+            return v - floor(v)
         }
-        for _ in 0..<220 {
-            let p = CGPoint(x: rand() * size.width, y: rand() * size.height)
-            let r = 0.6 + rand() * 1.4
+        for i in 0..<220 {
+            let p = CGPoint(x: hash(i, 1) * size.width, y: hash(i, 2) * size.height)
+            let r = 0.6 + hash(i, 3) * 1.4
             ctx.fill(Path(ellipseIn: CGRect(x: p.x, y: p.y, width: r, height: r)),
-                     with: .color(.white.opacity(0.35 + rand() * 0.6)))
+                     with: .color(.white.opacity(0.35 + hash(i, 4) * 0.6)))
         }
         // 地平線與方位
         let horizonY = size.height * 0.92

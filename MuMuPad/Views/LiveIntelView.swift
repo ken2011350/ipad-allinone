@@ -55,7 +55,7 @@ struct LiveIntelView: View {
                     }
 
                     section("🚢 船舶 AIS", source: "—", state: store.ships) { _ in
-                        EmptyView()
+                        Text("暫無資料").font(.subheadline)
                     }
 
                     section("🌍 地震（近 24 小時 M4.5+）", source: "USGS", state: store.quakes) { quakes in
@@ -429,7 +429,10 @@ final class IntelStore: ObservableObject {
 
     private func loadAsteroids() async {
         do {
-            let today = Date().formatted(.iso8601.year().month().day())
+            let formatter = DateFormatter()
+            formatter.dateFormat = "yyyy-MM-dd"
+            formatter.timeZone = TimeZone(identifier: "Asia/Taipei")
+            let today = formatter.string(from: Date())
             let obj = try await json("https://api.nasa.gov/neo/rest/v1/feed?start_date=\(today)&end_date=\(today)&api_key=DEMO_KEY") as? [String: Any]
             let byDate = obj?["near_earth_objects"] as? [String: Any]
             let list = (byDate?[today] as? [[String: Any]]) ?? []

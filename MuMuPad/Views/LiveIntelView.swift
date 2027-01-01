@@ -22,7 +22,7 @@ struct LiveIntelView: View {
                         .font(.caption).foregroundStyle(.white.opacity(0.6))
 
                     section("🌦 桃園天氣・空氣・紫外線", source: "Open-Meteo", state: store.weather) { w in
-                        bigNumber("\(w.temp, specifier: "%.1f")°C", sub: "體感 \(String(format: "%.1f", w.feels))°C・濕度 \(w.humidity)%・風速 \(String(format: "%.1f", w.wind)) km/h・降雨機率 \(w.rainProb)%")
+                        bigNumber(String(format: "%.1f°C", w.temp), sub: "體感 \(String(format: "%.1f", w.feels))°C・濕度 \(w.humidity)%・風速 \(String(format: "%.1f", w.wind)) km/h・降雨機率 \(w.rainProb)%")
                         Text("AQI（US）\(w.aqi.map(String.init) ?? "—")・PM2.5 \(w.pm25.map { String(format: "%.1f", $0) } ?? "—") μg/m³・紫外線指數 \(w.uv.map { String(format: "%.1f", $0) } ?? "—")")
                             .font(.subheadline).foregroundStyle(.white.opacity(0.85))
                     }
@@ -94,11 +94,11 @@ struct LiveIntelView: View {
                     }
 
                     section("🌊 潮汐（桃園外海海平面）", source: "Open-Meteo Marine", state: store.tide) { t in
-                        bigNumber("\(t.height, specifier: "%.2f") m", sub: "目前海平面高度（模式估算）・\(t.timeText)")
+                        bigNumber(String(format: "%.2f m", t.height), sub: "目前海平面高度（模式估算）・\(t.timeText)")
                     }
 
                     section("🌌 太陽風・極光 Kp 指數", source: "NOAA SWPC", state: store.kp) { k in
-                        bigNumber("Kp \(k.value, specifier: "%.2f")", sub: k.note + "・" + k.timeText)
+                        bigNumber(String(format: "Kp %.2f", k.value), sub: k.note + "・" + k.timeText)
                     }
 
                     section("☄️ 近地小行星（今日）", source: "NASA NeoWs", state: store.asteroids) { list in

@@ -11,11 +11,29 @@ import UIKit
 //   推論持續太慢自動降規 D-FINE-M -> D-FINE-S -> YOLOX-Tiny 防卡頓。
 // 預設品質優先。框以 IoU 配對固定 id + 平滑跟隨，繁中標籤 + 信心度。
 
+/// A16 Extreme AI Vision：Objects365 365 類為主模型，D-FINE S/M/L/X 可切換。
 private enum ObjectMode: String, CaseIterable, Identifiable {
-    case speed = "速度"
-    case balanced = "平衡"
-    case quality = "品質"
+    case small = "S"
+    case medium = "M"
+    case large = "L"
+    case xlarge = "X 極限"
     var id: String { rawValue }
+    var file: String {
+        switch self {
+        case .small: return "dfine-s-obj365-fp16.onnx"
+        case .medium: return "dfine-m-obj365-fp16.onnx"
+        case .large: return "dfine-l-obj365-fp16.onnx"
+        case .xlarge: return "dfine-x-obj365-fp16.onnx"
+        }
+    }
+    var downgraded: ObjectMode? {
+        switch self {
+        case .xlarge: return .large
+        case .large: return .medium
+        case .medium: return .small
+        case .small: return nil
+        }
+    }
 }
 
 private enum ObjectModelState: Equatable {
@@ -65,6 +83,10 @@ final class ObjectEngine: ObservableObject {
     @Published private(set) var cameraHint: Bool = false
     @Published private(set) var isTorchOn: Bool = false
     @Published private(set) var activeModelName: String = ""
+    @Published private(set) var p50Ms: Double = 0
+    @Published private(set) var p95Ms: Double = 0
+    @Published private(set) var memoryMB: Double = 0
+    @Published private(set) var thermalText: String = "未知"
     @Published var isPaused: Bool = false {
         didSet {
             stateLock.lock()
@@ -76,7 +98,7 @@ final class ObjectEngine: ObservableObject {
             }
         }
     }
-    @Published var mode: ObjectMode = .quality {
+    @Published var mode: ObjectMode = .medium {
         didSet {
             if mode != oldValue {
                 loadModelIfNeeded()
@@ -106,10 +128,9 @@ final class ObjectEngine: ObservableObject {
     private var hasFrameFlag = false
     private var lastFrameSize: CGSize = .zero
     private var thresholdValue: Float = 0.35
-    private var currentMode: ObjectMode = .quality
-    // 品質模式自動降規階梯（推論佇列存取）。
-    private var qualityTier = 0 // 0=L, 1=M, 2=S, 3=YOLOX-Tiny
+    private var currentMode: ObjectMode = .medium
     private var slowStreak = 0
+    private var latencySamples: [Double] = [] // 主執行緒
 
     private var tracks: [ObjectTrack] = []
     private var nextTrackID = 1
@@ -192,24 +213,13 @@ final class ObjectEngine: ObservableObject {
 
     // MARK: 模型載入
 
-    private func modelFile(for mode: ObjectMode, tier: Int) -> String {
-        switch mode {
-        case .speed: return "yolox-nano.onnx"
-        case .balanced: return "yolox-tiny.onnx"
-        case .quality:
-            switch tier {
-            case 0: return "dfine-l-obj365-fp16.onnx"
-            case 1: return "dfine-m-obj365-fp16.onnx"
-            case 2: return "dfine-s-obj365-fp16.onnx"
-            default: return "yolox-tiny.onnx"
-            }
-        }
-    }
+    private func modelFile(for mode: ObjectMode) -> String { mode.file }
 
     private func displayName(for file: String) -> String {
         switch file {
         case "yolox-nano.onnx": return "YOLOX-Nano"
         case "yolox-tiny.onnx": return "YOLOX-Tiny"
+        case "dfine-x-obj365-fp16.onnx": return "D-FINE-X 365類"
         case "dfine-l-obj365-fp16.onnx": return "D-FINE-L 365類"
         case "dfine-m-obj365-fp16.onnx": return "D-FINE-M 365類"
         case "dfine-s-obj365-fp16.onnx": return "D-FINE-S 365類"
@@ -237,8 +247,7 @@ final class ObjectEngine: ObservableObject {
 
         inferenceQueue.async { [weak self] in
             guard let self else { return }
-            let tier = targetMode == .quality ? self.qualityTier : 0
-            let file = self.modelFile(for: targetMode, tier: tier)
+            let file = self.modelFile(for: targetMode)
             if self.runner != nil, self.runnerModelFile == file {
                 self.stateLock.lock()
                 self.readyFlag = true
@@ -254,6 +263,13 @@ final class ObjectEngine: ObservableObject {
                     self.inferenceQueue.async {
                         do {
                             let newRunner = try ORTRunner(modelPath: path)
+                            // 模型預熱：零輸入跑一次，避免首幀卡頓。
+                            _ = try? newRunner.runFloat(
+                                input: "pixel_values",
+                                data: [Float](repeating: 0, count: 3 * 640 * 640),
+                                shape: [1, 3, 640, 640],
+                                outputs: ["logits", "pred_boxes"]
+                            )
                             self.runner = newRunner
                             self.runnerModelFile = file
                             self.stateLock.lock()
@@ -288,19 +304,18 @@ final class ObjectEngine: ObservableObject {
         }
     }
 
-    /// 品質模式推論持續 > 300ms 自動降一階（L->M->S->Tiny），防卡頓。
+    /// 推論持續 > 400ms 或 Thermal serious/critical 自動降一階，防卡頓過熱。
     private func noteInferenceTime(_ ms: Double, mode: ObjectMode) {
-        guard mode == .quality, qualityTier < 3 else { return }
-        if ms > 300 {
+        let thermal = ProcessInfo.processInfo.thermalState
+        if ms > 400 || thermal == .serious || thermal == .critical {
             slowStreak += 1
         } else {
             slowStreak = 0
         }
-        guard slowStreak >= 5 else { return }
+        guard slowStreak >= 5, let lower = mode.downgraded else { return }
         slowStreak = 0
-        qualityTier += 1
         DispatchQueue.main.async { [weak self] in
-            self?.loadModelIfNeeded()
+            self?.mode = lower
         }
     }
 
@@ -341,11 +356,8 @@ final class ObjectEngine: ObservableObject {
             let startTime = CFAbsoluteTimeGetCurrent()
             do {
                 let candidates: [ObjectCandidate]
-                if file.hasPrefix("dfine") {
-                    candidates = try self.runDFine(frame: frame, runner: runner, threshold: thresholdSnapshot)
-                } else {
-                    candidates = try self.runYOLOX(frame: frame, runner: runner, threshold: thresholdSnapshot)
-                }
+                _ = file
+                candidates = try self.runDFine(frame: frame, runner: runner, threshold: thresholdSnapshot)
                 let elapsedMs = (CFAbsoluteTimeGetCurrent() - startTime) * 1000
                 self.noteInferenceTime(elapsedMs, mode: modeSnapshot)
                 DispatchQueue.main.async {
@@ -361,70 +373,6 @@ final class ObjectEngine: ObservableObject {
                 }
             }
         }
-    }
-
-    /// YOLOX：letterbox 416、BGR 0-255、grid/stride 解碼、sigmoid(obj)*sigmoid(cls)。
-    private func runYOLOX(frame: CGImage, runner: ORTRunner, threshold: Float) throws -> [ObjectCandidate] {
-        let size = 416
-        guard let boxed = letterboxCGImage(frame, size) else { return [] }
-        let input = cgImageToNCHWFloatBGR(boxed.image, normalize: false)
-        guard input.count == 3 * size * size else { return [] }
-
-        let outputs = try runner.runFloat(
-            input: "images", data: input, shape: [1, 3, size, size], outputs: ["output"]
-        )
-        guard let raw = outputs["output"], raw.count >= 3549 * 85 else { return [] }
-
-        // grid 座標（strides 8/16/32）。
-        var grids: [(x: Float, y: Float, stride: Float)] = []
-        for stride in [8, 16, 32] {
-            let count = size / stride
-            for gy in 0..<count {
-                for gx in 0..<count {
-                    grids.append((Float(gx), Float(gy), Float(stride)))
-                }
-            }
-        }
-
-        let frameW = CGFloat(frame.width)
-        let frameH = CGFloat(frame.height)
-        var candidates: [ObjectCandidate] = []
-
-        for index in 0..<min(grids.count, raw.count / 85) {
-            let base = index * 85
-            let objectness = sigmoid(raw[base + 4])
-            guard objectness > 0.05 else { continue }
-            var bestClass = 0
-            var bestScore: Float = 0
-            for cls in 0..<80 {
-                let score = objectness * sigmoid(raw[base + 5 + cls])
-                if score > bestScore {
-                    bestScore = score
-                    bestClass = cls
-                }
-            }
-            guard bestScore >= threshold else { continue }
-
-            let grid = grids[index]
-            let cx = (raw[base] + grid.x) * grid.stride
-            let cy = (raw[base + 1] + grid.y) * grid.stride
-            let w = exp(raw[base + 2]) * grid.stride
-            let h = exp(raw[base + 3]) * grid.stride
-            guard w.isFinite, h.isFinite, w > 2, h > 2 else { continue }
-
-            // letterbox 座標還原回原圖正規化座標。
-            let x1 = (CGFloat(cx - w / 2) - boxed.padX) / boxed.scale / frameW
-            let y1 = (CGFloat(cy - h / 2) - boxed.padY) / boxed.scale / frameH
-            let bw = CGFloat(w) / boxed.scale / frameW
-            let bh = CGFloat(h) / boxed.scale / frameH
-            let box = CGRect(x: x1, y: y1, width: bw, height: bh)
-                .intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
-            guard !box.isNull, box.width > 0.005, box.height > 0.005 else { continue }
-            candidates.append(ObjectCandidate(
-                box: box, label: cocoLabelsZH[bestClass], confidence: bestScore
-            ))
-        }
-        return Self.nms(candidates)
     }
 
     /// D-FINE：stretch 640、RGB /255、logits sigmoid 取最大類（排除背景 0）、
@@ -485,10 +433,41 @@ final class ObjectEngine: ObservableObject {
         return kept
     }
 
+    static func residentMemoryMB() -> Double {
+        var info = mach_task_basic_info()
+        var count = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info>.size / MemoryLayout<natural_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                task_info(mach_task_self_, task_flavor_t(MACH_TASK_BASIC_INFO), $0, &count)
+            }
+        }
+        guard result == KERN_SUCCESS else { return 0 }
+        return Double(info.resident_size) / 1_048_576
+    }
+
+    static func thermalDescription() -> String {
+        switch ProcessInfo.processInfo.thermalState {
+        case .nominal: return "正常"
+        case .fair: return "微熱"
+        case .serious: return "過熱"
+        case .critical: return "嚴重過熱"
+        @unknown default: return "未知"
+        }
+    }
+
     // MARK: 追蹤合併（主執行緒）
 
     private func merge(candidates: [ObjectCandidate], inferenceMs elapsedMs: Double) {
         inferenceMs = inferenceMs == 0 ? elapsedMs : inferenceMs * 0.7 + elapsedMs * 0.3
+        latencySamples.append(elapsedMs)
+        if latencySamples.count > 120 { latencySamples.removeFirst(latencySamples.count - 120) }
+        let sorted = latencySamples.sorted()
+        if !sorted.isEmpty {
+            p50Ms = sorted[sorted.count / 2]
+            p95Ms = sorted[min(sorted.count - 1, Int(Double(sorted.count) * 0.95))]
+        }
+        memoryMB = Self.residentMemoryMB()
+        thermalText = Self.thermalDescription()
         let now = CFAbsoluteTimeGetCurrent()
         if lastMergeTime > 0 {
             let interval = now - lastMergeTime
@@ -586,7 +565,7 @@ struct ObjectDetectView: View {
             }
         }
         .ignoresSafeArea()
-        .navigationTitle("物體辨識")
+        .navigationTitle("A16 Extreme AI Vision")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { engine.start() }
         .onDisappear { engine.stop() }
@@ -697,6 +676,13 @@ struct ObjectDetectView: View {
             }
             .pickerStyle(.segmented)
             .background(.black.opacity(0.4), in: RoundedRectangle(cornerRadius: 10))
+
+            Text("P50 \(Int(engine.p50Ms.rounded()))ms · P95 \(Int(engine.p95Ms.rounded()))ms · 記憶體 \(Int(engine.memoryMB.rounded()))MB · 熱狀態 \(engine.thermalText) · \(Int(engine.frameSize.width))x\(Int(engine.frameSize.height)) · CPU/GPU 細項 iOS 不提供")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(.black.opacity(0.55), in: Capsule())
         }
     }
 

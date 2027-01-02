@@ -5,8 +5,10 @@ options:
     iOS: "17.0"
 packages:
   onnxruntime:
-    url: https://github.com/microsoft/onnxruntime-swift-package-manager
-    from: 1.20.0
+    # masicai fork of microsoft/onnxruntime-swift-package-manager: upstream binary host
+    # download.onnxruntime.ai is down since 2026-11-20; fork removes dead extensions target.
+    url: https://github.com/masicai/onnxruntime-swift-package-manager
+    from: 1.28.1
 targets:
   MuMuPad:
     type: application

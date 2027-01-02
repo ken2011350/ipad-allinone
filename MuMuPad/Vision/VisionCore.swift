@@ -39,13 +39,13 @@ final class ModelStore: ObservableObject {
     // - D-FINE-S：onnx-community/dfine_s_obj365-ONNX（Apache-2.0）
     private static let specs: [String: Spec] = [
         "plate-det.onnx": Spec(
-            url: URL(string: "https://github.com/ankandrew/open-image-models/releases/download/assets/yolo-v9-s-608-license-plates-end2end.onnx")!,
-            expectedSize: 28_612_350,
+            url: URL(string: "https://github.com/ankandrew/open-image-models/releases/download/assets/yolo-v9-t-384-license-plates-end2end.onnx")!,
+            expectedSize: 7_771_218,
             displayName: "車牌定位模型"
         ),
         "plate-ocr.onnx": Spec(
-            url: URL(string: "https://github.com/ankandrew/cnn-ocr-lp/releases/download/arg-plates/cct_s_v2_global.onnx")!,
-            expectedSize: 5_262_230,
+            url: URL(string: "https://github.com/ankandrew/cnn-ocr-lp/releases/download/arg-plates/cct_xs_v2_global.onnx")!,
+            expectedSize: 3_344_292,
             displayName: "車牌 OCR 模型"
         ),
         "yolox-nano.onnx": Spec(
@@ -57,6 +57,11 @@ final class ModelStore: ObservableObject {
             url: URL(string: "https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_tiny.onnx")!,
             expectedSize: 20_219_662,
             displayName: "物體模型（平衡）"
+        ),
+        "dfine-x-obj365-fp16.onnx": Spec(
+            url: URL(string: "https://huggingface.co/onnx-community/dfine_x_obj365-ONNX/resolve/main/onnx/model_fp16.onnx")!,
+            expectedSize: 126_313_084,
+            displayName: "物體模型（極限 D-FINE-X）"
         ),
         "dfine-l-obj365-fp16.onnx": Spec(
             url: URL(string: "https://huggingface.co/onnx-community/dfine_l_obj365-ONNX/resolve/main/onnx/model_fp16.onnx")!,

@@ -5,7 +5,7 @@ import UIKit
 // MARK: - 車牌辨識頁
 //
 // 管線（照既有網頁版邏輯）：
-// 1. 每幀全畫面 stretch resize 608x608（YOLOv9-s 最頂規格），plate-det.onnx 定位（NMS 已內建）。
+// 1. 每幀全畫面 stretch resize 384x384（YOLOv9-T 384 專用權重），plate-det.onnx 定位（NMS 已內建）。
 // 2. 過濾 score / 框大小 / 長寬比，IoU 去重，上限 8 台。
 // 3. 每框外擴後 crop resize 128x64，batch 送 plate-ocr.onnx。
 // 4. 台灣格式 pattern 解碼（log 機率總分），平均字元信心 < 0.55 丟棄號碼。
@@ -496,15 +496,15 @@ final class PlateEngine: ObservableObject {
 
     /// 定位 + OCR。只在 inferenceQueue 執行。
     private func runPipeline(frame: CGImage, det: ORTRunner, ocr: ORTRunner) throws -> [PlateCandidate] {
-        // 全畫面 stretch resize 608（非 letterbox），框座標 /608 即正規化座標。
-        guard let resized = resizeCGImage(frame, 608, 608) else { return [] }
+        // 全畫面 stretch resize 384（非 letterbox），框座標 /384 即正規化座標。
+        guard let resized = resizeCGImage(frame, 384, 384) else { return [] }
         let input = cgImageToNCHWFloat(resized, normalize: true)
-        guard input.count == 3 * 608 * 608 else { return [] }
+        guard input.count == 3 * 384 * 384 else { return [] }
 
         let outputs = try det.runFloat(
             input: "images",
             data: input,
-            shape: [1, 3, 608, 608],
+            shape: [1, 3, 384, 384],
             outputs: ["output0"]
         )
         guard let raw = outputs["output0"], raw.count >= 7 else { return [] }
@@ -513,21 +513,21 @@ final class PlateEngine: ObservableObject {
         let originalHeight = CGFloat(frame.height)
         var boxes: [PlateCandidate] = []
 
-        // output0 每列 [_, x1, y1, x2, y2, class, score]，座標為 608 像素空間。
+        // output0 每列 [_, x1, y1, x2, y2, class, score]，座標為 384 像素空間。
         for rowStart in stride(from: 0, to: raw.count - 6, by: 7) {
             let score = raw[rowStart + 6]
             guard score.isFinite, score >= 0.28 else { continue }
-            let x1 = min(max(CGFloat(raw[rowStart + 1]), 0), 608)
-            let y1 = min(max(CGFloat(raw[rowStart + 2]), 0), 608)
-            let x2 = min(max(CGFloat(raw[rowStart + 3]), 0), 608)
-            let y2 = min(max(CGFloat(raw[rowStart + 4]), 0), 608)
+            let x1 = min(max(CGFloat(raw[rowStart + 1]), 0), 384)
+            let y1 = min(max(CGFloat(raw[rowStart + 2]), 0), 384)
+            let x2 = min(max(CGFloat(raw[rowStart + 3]), 0), 384)
+            let y2 = min(max(CGFloat(raw[rowStart + 4]), 0), 384)
             guard x2 > x1, y2 > y1 else { continue }
 
             let box = CGRect(
-                x: x1 / 608,
-                y: y1 / 608,
-                width: (x2 - x1) / 608,
-                height: (y2 - y1) / 608
+                x: x1 / 384,
+                y: y1 / 384,
+                width: (x2 - x1) / 384,
+                height: (y2 - y1) / 384
             )
             let pixelWidth = box.width * originalWidth
             let pixelHeight = box.height * originalHeight

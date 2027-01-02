@@ -4,7 +4,7 @@ import UIKit
 import AVFoundation
 import CoreImage
 import VideoToolbox
-import onnxruntime_objc
+import OnnxRuntimeBindings
 
 // MARK: - 共用型別
 

@@ -3,17 +3,24 @@ options:
   bundleIdPrefix: com.ken
   deploymentTarget:
     iOS: "17.0"
+packages:
+  onnxruntime:
+    url: https://github.com/microsoft/onnxruntime-swift-package-manager
+    from: 1.20.0
 targets:
   MuMuPad:
     type: application
     platform: iOS
     sources:
       - MuMuPad
+    dependencies:
+      - package: onnxruntime
+        product: onnxruntime
     info:
       path: MuMuPad/Info.plist
       properties:
         CFBundleDisplayName: MuMuPad
-        NSCameraUsageDescription: 車牌辨識需要相機
+        NSCameraUsageDescription: 車牌與物體辨識需要相機，影像只在本機處理
         UILaunchStoryboardName: ""
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait

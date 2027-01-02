@@ -12,7 +12,8 @@ struct ContentView: View {
                 NavigationLink("免費遊戲") { GamesView().environmentObject(data) }
                 NavigationLink("課表與考試") { ScheduleView().environmentObject(data) }
                 NavigationLink("讀書計時") { FocusTimerView() }
-                NavigationLink("車牌辨識") { PlateView() }
+                NavigationLink("車牌辨識") { PlateDetectView() }
+                NavigationLink("物體辨識") { ObjectDetectView() }
                 NavigationLink("星空衛星") { SkySatelliteView() }
                 NavigationLink("即時情報") { LiveIntelView() }
             }

@@ -5,6 +5,6 @@
 	<key>CFBundleDisplayName</key>
 	<string>MuMuPad</string>
 	<key>NSCameraUsageDescription</key>
-	<string>車牌辨識需要相機</string>
+	<string>車牌與物體辨識需要相機，影像只在本機處理</string>
 </dict>
 </plist>

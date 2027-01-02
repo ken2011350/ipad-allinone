@@ -20,22 +20,7 @@ targets:
         product: onnxruntime
 
 
-    preBuildScripts:
-      - name: CI diagnostic build
-        script: |
-          set +e
-          if [ -f /tmp/diag-done ]; then exit 0; fi
-          touch /tmp/diag-done
-          cd "$SRCROOT"
-          rm -rf /tmp/diagsrc /tmp/diagbuild /tmp/diagpkgs && mkdir -p /tmp/diagsrc
-          tar --exclude=./build --exclude=./MuMuPad.xcodeproj -cf - . | (cd /tmp/diagsrc && tar xf -)
-          cd /tmp/diagsrc
-          env -i HOME="$HOME" PATH="$PATH" USER="$USER" LOGNAME="$USER" xcodegen generate > /tmp/diag.log 2>&1
-          env -i HOME="$HOME" PATH="$PATH" USER="$USER" LOGNAME="$USER" xcodebuild -project MuMuPad.xcodeproj -scheme MuMuPad -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath /tmp/diagbuild -clonedSourcePackagesDirPath /tmp/diagpkgs CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build >> /tmp/diag.log 2>&1
-          echo "::error::DIAG inner exit=$?"
-          grep -E ': error:|Undefined symbols|ld: ' /tmp/diag.log | head -40 | while IFS= read -r l; do echo "::error::DIAG $l"; done
-          tail -30 /tmp/diag.log | while IFS= read -r l; do echo "::error::TAIL $l"; done
-          exit 0
+
     info:
       path: MuMuPad/Info.plist
       properties:
@@ -59,5 +44,3 @@ targets:
         SWIFT_ENABLE_EXPLICIT_MODULES: "NO"
         MARKETING_VERSION: "1.0"
         CURRENT_PROJECT_VERSION: "1"
-
-# retrigger after runner capacity cancellation

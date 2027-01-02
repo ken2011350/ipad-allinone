@@ -59,3 +59,5 @@ targets:
         SWIFT_ENABLE_EXPLICIT_MODULES: "NO"
         MARKETING_VERSION: "1.0"
         CURRENT_PROJECT_VERSION: "1"
+
+# retrigger after runner capacity cancellation

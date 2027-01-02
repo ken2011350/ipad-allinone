@@ -249,7 +249,7 @@ final class PlateEngine: ObservableObject {
             }
         }
     }
-    @Published var stolenCheckEnabled: Bool {
+    @Published var stolenCheckEnabled: Bool = true {
         didSet {
             UserDefaults.standard.set(stolenCheckEnabled, forKey: Self.stolenToggleKey)
             if stolenCheckEnabled {

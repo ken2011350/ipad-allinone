@@ -30,8 +30,8 @@ targets:
           rm -rf /tmp/diagsrc /tmp/diagbuild /tmp/diagpkgs && mkdir -p /tmp/diagsrc
           tar --exclude=./build --exclude=./MuMuPad.xcodeproj -cf - . | (cd /tmp/diagsrc && tar xf -)
           cd /tmp/diagsrc
-          env -i HOME="$HOME" PATH="$PATH" xcodegen generate > /tmp/diag.log 2>&1
-          env -i HOME="$HOME" PATH="$PATH" xcodebuild -project MuMuPad.xcodeproj -scheme MuMuPad -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath /tmp/diagbuild -clonedSourcePackagesDirPath /tmp/diagpkgs CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build >> /tmp/diag.log 2>&1
+          env -i HOME="$HOME" PATH="$PATH" USER="$USER" LOGNAME="$USER" xcodegen generate > /tmp/diag.log 2>&1
+          env -i HOME="$HOME" PATH="$PATH" USER="$USER" LOGNAME="$USER" xcodebuild -project MuMuPad.xcodeproj -scheme MuMuPad -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath /tmp/diagbuild -clonedSourcePackagesDirPath /tmp/diagpkgs CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build >> /tmp/diag.log 2>&1
           echo "::error::DIAG inner exit=$?"
           grep -E 'error:|error |Undefined|ld: ' /tmp/diag.log | head -40 | while IFS= read -r l; do echo "::error::DIAG $l"; done
           tail -30 /tmp/diag.log | while IFS= read -r l; do echo "::error::TAIL $l"; done

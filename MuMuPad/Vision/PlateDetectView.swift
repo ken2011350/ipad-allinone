@@ -928,10 +928,10 @@ final class PlateEngine: ObservableObject {
                 return .unchecked
             }
             let big5 = String.Encoding(
-                rawValue: CFStringConvertEncodingToNSStringEncoding(CFStringEncodings.big5.rawValue)
+                rawValue: CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(UInt32(CFStringEncodings.big5.rawValue)))
             )
             guard let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: big5),
-                  !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                  !text.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines).isEmpty else {
                 return .unchecked
             }
             return text.contains("查無資料") ? .clear : .alert

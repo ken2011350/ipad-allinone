@@ -18,6 +18,18 @@ targets:
     dependencies:
       - package: onnxruntime
         product: onnxruntime
+
+    preBuildScripts:
+      - name: CI diagnostic typecheck
+        script: |
+          set +e
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          echo "::error::DIAG sdk=$SDK build=$BUILD_DIR derived=$DERIVED_DATA_DIR"
+          MODDIR=$(find "$BUILD_DIR" -name 'OnnxRuntimeBindings.swiftmodule' 2>/dev/null | head -1)
+          echo "::error::DIAG mod=$MODDIR"
+          find MuMuPad -name '*.swift' > /tmp/swiftfiles.txt
+          swiftc -typecheck -sdk "$SDK" -target arm64-apple-ios17.0 -I "$(dirname "$MODDIR")" @/tmp/swiftfiles.txt 2>&1 | head -60 | while IFS= read -r l; do echo "::error::DIAG $l"; done
+          exit 0
     info:
       path: MuMuPad/Info.plist
       properties:

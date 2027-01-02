@@ -20,15 +20,16 @@ targets:
         product: onnxruntime
 
     preBuildScripts:
-      - name: CI diagnostic typecheck
+      - name: CI diagnostic build
         script: |
           set +e
-          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
-          echo "::error::DIAG sdk=$SDK build=$BUILD_DIR derived=$DERIVED_DATA_DIR"
-          MODDIR=$(find "$BUILD_DIR" -name 'OnnxRuntimeBindings.swiftmodule' 2>/dev/null | head -1)
-          echo "::error::DIAG mod=$MODDIR"
-          find MuMuPad -name '*.swift' > /tmp/swiftfiles.txt
-          swiftc -typecheck -sdk "$SDK" -target arm64-apple-ios17.0 -I "$(dirname "$MODDIR")" @/tmp/swiftfiles.txt 2>&1 | head -60 | while IFS= read -r l; do echo "::error::DIAG $l"; done
+          if [ -f /tmp/diag-done ]; then exit 0; fi
+          touch /tmp/diag-done
+          cd "$SRCROOT"
+          xcodebuild -project MuMuPad.xcodeproj -scheme MuMuPad -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath /tmp/diagbuild CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > /tmp/diag.log 2>&1
+          echo "::error::DIAG inner exit=$?"
+          grep -E 'error:' /tmp/diag.log | head -40 | while IFS= read -r l; do echo "::error::DIAG $l"; done
+          tail -20 /tmp/diag.log | while IFS= read -r l; do echo "::error::TAIL $l"; done
           exit 0
     info:
       path: MuMuPad/Info.plist

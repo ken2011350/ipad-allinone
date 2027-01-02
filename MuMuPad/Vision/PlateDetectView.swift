@@ -21,7 +21,7 @@ import UIKit
 // MARK: - 資料型別
 
 /// 失竊查驗狀態。unchecked = 連不上 / 回應異常，誠實顯示「未查」，不假裝沒事。
-private enum StolenStatus: String {
+enum StolenStatus: String {
     case checking
     case clear      // 查無資料（未查獲）
     case alert      // 有紀錄，提示打 110
@@ -29,7 +29,7 @@ private enum StolenStatus: String {
 }
 
 /// 本機辨識紀錄（UserDefaults，保留 30 天）。
-private struct PlateRecord: Codable, Identifiable, Equatable {
+struct PlateRecord: Codable, Identifiable, Equatable {
     var id: UUID
     var plate: String
     var firstSeen: Date
@@ -44,7 +44,7 @@ private struct PlateRecord: Codable, Identifiable, Equatable {
 }
 
 /// 紅色警示橫幅（黑名單 / 失竊）。
-private struct PlateBanner: Equatable {
+struct PlateBanner: Equatable {
     enum Kind: Equatable {
         case blacklist
         case stolen
@@ -78,7 +78,7 @@ private struct PlateCandidate {
     var ocrConfidence: Float
 }
 
-private enum PlateModelState: Equatable {
+enum PlateModelState: Equatable {
     case idle
     case loading
     case ready

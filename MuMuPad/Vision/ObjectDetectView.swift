@@ -12,7 +12,7 @@ import UIKit
 // 預設品質優先。框以 IoU 配對固定 id + 平滑跟隨，繁中標籤 + 信心度。
 
 /// A16 Extreme AI Vision：Objects365 365 類為主模型，D-FINE S/M/L/X 可切換。
-private enum ObjectMode: String, CaseIterable, Identifiable {
+enum ObjectMode: String, CaseIterable, Identifiable {
     case small = "S"
     case medium = "M"
     case large = "L"
@@ -36,7 +36,7 @@ private enum ObjectMode: String, CaseIterable, Identifiable {
     }
 }
 
-private enum ObjectModelState: Equatable {
+enum ObjectModelState: Equatable {
     case idle
     case loading
     case ready
